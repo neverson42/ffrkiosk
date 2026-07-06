@@ -181,7 +181,7 @@ function makeDogPage(animal,images){
 					<div class="info">
 						<div class="meta">
 							<h2>${animal.breed || ""}</h2>
-							<p>${animal.gender || ""} ${animal.age || ""}</p>
+							<p>${animal.gender || ""} | ${animal.age || ""} | ${animal.weights[0].weight} ${animal.weights[0].unit || ""}</p>
 						</div>
 						<div id="bio" class="bio">
 							${animal.description || ""}
@@ -747,7 +747,7 @@ async function main(){
 
 	const res =
 	await axios.post(
-		`https://adopt.animalsfirst.com/get-animals/${shelterId}?page=1&species=dog`,
+		`https://adopt.animalsfirst.com/get-animals/${shelterId}?&species=dog`,
 		{
 			filters:{},
 			search:"",
