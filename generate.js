@@ -73,6 +73,19 @@ function makeDogPage(animal,images){
 					gap:20px;
 					z-index:50;
 				}
+				.headerCenter{
+					display:grid;
+					grid-template-rows: 1fr 1fr;
+					alight-content:center;
+					justify-items:center;
+				}
+				.headerCenter > :nth-child(2){
+					max-width:40vw;
+					width:100%;
+					justify-self:center;
+					text-align:center;
+					text-wrap:balance;
+				}
 				.content{
 					flex:1;
 					display:grid;
@@ -91,6 +104,10 @@ function makeDogPage(animal,images){
 					white-space:nowrap;
 					overflow:hidden;
 					font-size:72px;
+				}
+				.needs{
+					text-alight:center;
+					font-size:22px;
 				}
 				.qr{
 					background:white;
@@ -127,8 +144,15 @@ function makeDogPage(animal,images){
 					max-width: 90%;
 					max-height: 70vh;
 					object-fit: cover;
-					filter: drop-shadow(0px 0px 25px #7fdcff);
 					border-radius:60px;
+					filter: drop-shadow(0px 0px 25px #ff8da1);
+				}
+				.photo.Male {
+					filter: drop-shadow(0px 0px 25px #7fdcff) !important;
+				}
+
+				photo.Female {
+
 				}
 
 				.arrow{
@@ -159,6 +183,45 @@ function makeDogPage(animal,images){
 					flex:1;
 					overflow:hidden;
 				}
+
+				.lightbox {
+					display:none;
+					position:fixed;
+					inset:0;
+					background:rgba(0,0,0,0.85);
+					z-index:99999;
+					alight-items:center;
+					justify-content:center;
+					padding:40px;
+				}
+
+				.lightbox img {
+					max-width:95vw;
+					max-height:95vw;
+					object-fit:contain;
+					border:8px solid white;
+					border-radius:20px;
+					background:white;
+					box-shadow:00 0 30px rbga(0,0,0,0.5);
+				}
+				.status {
+					display:inline-block;
+					padding: 4px 10px;
+					margin-left: 10px;
+					margin-bottom:4px;
+					vertical-align: middle;
+
+					border: 2px solid #946f54;
+					border-radius: 9999px;
+
+					background: #d4c5a4;
+					color: #030607;
+
+					font-size:0.65em;
+					font-weight:600;
+					text-transform: uppercase;
+				}
+
 			</style>
 		</head>
 
@@ -166,8 +229,9 @@ function makeDogPage(animal,images){
 			<div class="page">
 				<div class="header">
 					<img class="logo" src="../../logo.png">
-					<div class="title">
-						${animal.animal_name}
+					<div class="headerCenter">
+						<div class="title">${animal.animal_name}</div>
+						<div class="needs">${animal.needs}</div>
 					</div>
 					<div id="qr" class="qr"></div>
 					<div class="close" onclick="goHome()">✕</div>
@@ -175,13 +239,13 @@ function makeDogPage(animal,images){
 				<div class="content">
 					<div class="photoArea">
 						<div class="arrow left" onclick="prev()">❮</div>
-						<img id="photo" class="photo">
+						<img id="photo" class="photo ${animal.gender}" onclick="openLightbox()">
 						<div class="arrow right" onclick="next()">❯</div>
 					</div>
 					<div class="info">
 						<div class="meta">
 							<h2>${animal.breed || ""}</h2>
-							<p>${animal.gender || ""} | ${animal.age || ""} | ${animal.weights[0].weight} ${animal.weights[0].unit || ""}</p>
+							<p>${animal.gender || ""}${animal.age ? " | " + animal.age : ""}${animal.weights?.[0]?.weight ? " | " + animal.weights[0].weight + " " + (animal.weights[0].unit || "") : ""}<span id="status" class="status">${animal.animal_status}</span></p>
 						</div>
 						<div id="bio" class="bio">
 							${animal.description || ""}
@@ -190,7 +254,14 @@ function makeDogPage(animal,images){
 				</div>
 			</div>
 
+			<div id="lightbox" class="lightbox">
+				<img id="lightboxPhoto">
+			</div>
+
 			<script>
+
+				if(document.getElementById("status").innerHTML=="Available")
+					document.getElementById("status").remove();
 				const photos =
 				${JSON.stringify(images)};
 				let index=0;
@@ -216,7 +287,7 @@ function makeDogPage(animal,images){
 					location.href="../../index.html";
 				}
 
-				new QRCode( 
+				new QRCode(
 					document.getElementById("qr"),{text:"${animal.adoption_url}", width:130, height:130});
 
 				function fitTextWidth(el,max,min){
@@ -251,6 +322,15 @@ function makeDogPage(animal,images){
 
 				resetTimer();
 				show();
+
+				function openLightbox(){
+					document.getElementById("lightboxPhoto").src = document.getElementById("photo").src;
+					document.getElementById("lightbox").style.display="flex";
+				}
+				document.getElementById("lightbox").onclick=function(){
+					this.style.display="none";
+				}
+
 			</script>
 		</body>
 	</html>
@@ -373,7 +453,6 @@ return `
 		}
 
 		.card{
-			box-shadow: 0px 0px 25px #7fdcff;
 			width: calc((100vw - 220px - 90px - 100px + 10px) / 5);
 			max-width:360px;
 			min-width:260px;
@@ -393,6 +472,14 @@ return `
 				opacity .45s ease;
 		}
 
+		.card.Male{
+			box-shadow: 0px 0px 25px #7fdcff;
+		}
+
+		.card.Female{
+			box-shadow: 0px 0px 25px #ff8da1;
+		}
+
 		.card.active{
 			margin-left:25px;
 			margin-right:25px;
@@ -401,12 +488,12 @@ return `
 		}
 
 		.card.inner{
-			opacity:.45;
+			opacity:.6;
 			transform:scale(1);
 		}
 
 		.card.outer{
-			opacity:.25;
+			opacity:.4;
 			transform:scale(.8);
 		}
 
@@ -706,35 +793,54 @@ function makeHelper(){
 
 
 function makeLauncher(){
-	fs.writeFileSync(
-		"../start-kiosk.sh",
-		`
-		#!/bin/bash
+        fs.writeFileSync(
+                "../start-kiosk.sh",
+                `
+                #!/bin/bash
 
-		cd /opt/ffrkiosk/kiosk || exit 1
+                #reset usb
+                sleep 2
+                echo "1-4" | sudo tee /sys/bus/usb/drivers/usb/unbind
+                sleep 1
+                echo "1-4" | sudo tee /sys/bus/usb/drivers/usb/bind
 
-		node /opt/ffrkiosk/kiosk-tools/kiosk-control.js &
-		CONTROL=$!
+                #run kiosk
+                cd /opt/ffrkiosk/kiosk || exit 1
 
-		npx serve -l 3000 &
-		SERVER=$!
+                node /opt/ffrkiosk/kiosk-tools/kiosk-control.js &
+                CONTROL=$!
 
-		unclutter -idle 0.1 -root &
+		serve -l 3000 &
+                #npx serve -l 3000 &
+                SERVER=$!
 
-		sleep 3
+                #autohide mouse
+                unclutter -idle 0.1 -root &
 
-		chromium --kiosk --no-first-run --no-default-browser-check http://localhost:3000
+                sleep 2
 
-		kill $CONTROL 2>/dev/null
-		kill $SERVER 2>/dev/null
-		pkill -f "npx serve"
-		`
-		);
+                chromium --kiosk --no-first-run --no-default-browser-check http://127.0.0.1:3000
 
-	fs.chmodSync("../start-kiosk.sh",0o755);
+                #cleanup
+                kill $CONTROL 2>/dev/null
+                kill $SERVER 2>/dev/null
+                pkill -f "npx serve"
+                `
+                );
+
 }
 
 async function main(){
+	const { execSync } = require('child_process');
+	try {
+		execSync('ping -c1 -w2 8.8.8.8', {stdio:'ignore'});
+	} catch {
+		execSync('echo "NO INTERNET." ', {
+			stdio: 'inherit'
+		});
+		process.exit(1);
+	}
+
 	setupFolders();
 	makeHelper();
 	makeLauncher();
@@ -764,11 +870,13 @@ async function main(){
 	for(const [i,animal] of animals.entries()){
 		const id=animal._id.$oid;
 		console.log(`[${i+1}/${animals.length}] Fetching ${animal.animal_name}`);
+		console.log(`STATUS: ${animal.animal_status}`);
 		const folder=path.join(DOGS_DIR,id);
 		const imgDir=path.join(folder,"images");
 		fs.mkdirSync(imgDir,{recursive:true});
 		animal.adoption_url = `https://adopt.animalsfirst.com/animal/${shelterId}/${id}`;
 		let imgs=[];
+console.log(animals[i]);
 
 		for(let j=0;j<animal.photos.length;j++){
 			console.log(`   Photo ${j+1}/${animal.photos.length}`);
@@ -783,7 +891,7 @@ async function main(){
 
 		cards.push(`
 			<a href="dogs/${id}/index.html">
-				<div class="card">
+				<div class="card ${animals[i].gender}">
 					<img src="dogs/${id}/images/1.jpg">
 					<div class="name">
 						${animal.animal_name}
