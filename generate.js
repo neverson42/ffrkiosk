@@ -899,37 +899,55 @@ button {
 }
 
 .detail-copy {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    font-size: clamp(14px, 1.35vw, 20px);
+    font-size: 50px;
 }
 
 .detail-section {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: hidden;
     margin: 10px 0 0;
 }
 
-.detail-section h2 {
+.detail-about {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.detail-section h2,
+.detail-needs-section h2 {
     color: var(--sky);
     font-size: 1.05em;
     margin: 0 0 6px;
 }
 
-.detail-description,
-.detail-needs {
-    font-size: 1em;
-    line-height: 1.35;
-    white-space: pre-wrap;
+.detail-description {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: hidden;
+    white-space: pre-wrap;
+    line-height: 1.35;
+}
+
+.detail-needs-section {
+    flex: 0 0 auto;
+    max-height: 18%;
+    overflow: hidden;
+    margin-top: 10px;
+    font-size: clamp(14px, 1.35vw, 20px);
 }
 
 .detail-needs {
     color: var(--sand);
+    font-size: 1em;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    overflow: hidden;
 }
 
 .detail-qr-row {
@@ -1022,7 +1040,12 @@ button {
     :root {
         --card-width: 78vw;
     }
-
+    
+	.detail-needs-section {
+        font-size: clamp(12px, 1.5vw, 16px);
+        max-height: 20%;
+    }
+	
     #header {
         height: 76px;
         grid-template-columns: 70px 1fr 70px;
@@ -1944,10 +1967,10 @@ function buildAppJs() {
             : null;
 
         const weightText =
-            latestWeight && latestWeight.weight != null
-                ? "Weight: " + String(latestWeight.weight) +
-                    (latestWeight.unit ? " " + latestWeight.unit : "")
-                : null;
+			latestWeight && latestWeight.weight != null
+				? String(latestWeight.weight) +
+					(latestWeight.unit ? " " + latestWeight.unit : "")
+				: null;
 
         const meta = [
             dog.gender,
@@ -1992,23 +2015,12 @@ function buildAppJs() {
 
                         (dog.description
                             ? (
-                                '<section class="detail-section">' +
+                                '<section class="detail-section detail-about">' +
                                     '<h2>About ' +
                                         escapeHtml(dog.name) +
                                     '</h2>' +
-                                    '<div class="detail-description">' +
+                                    '<div id="detail-description" class="detail-description">' +
                                         escapeHtml(dog.description) +
-                                    '</div>' +
-                                '</section>'
-                            )
-                            : '') +
-
-                        (dog.needs
-                            ? (
-                                '<section class="detail-section">' +
-                                    '<h2>Notes</h2>' +
-                                    '<div class="detail-needs">' +
-                                        escapeHtml(dog.needs) +
                                     '</div>' +
                                 '</section>'
                             )
@@ -2016,6 +2028,16 @@ function buildAppJs() {
 
                     '</div>' +
 
+                    (dog.needs
+                        ? (
+                            '<section class="detail-needs-section">' +
+                                '<h2>Notes</h2>' +
+                                '<div class="detail-needs">' +
+                                    escapeHtml(dog.needs) +
+                                '</div>' +
+                            '</section>'
+                        )
+                        : '') +
                     '<div class="detail-qr-row">' +
                         '<div id="detail-qr" class="detail-qr"></div>' +
                         '<div class="detail-qr-label">' +
@@ -2028,7 +2050,40 @@ function buildAppJs() {
                 '</div>' +
 
             '</div>';
+			
+        // ----------------------------------------------------
+        // AUTOMATIC BIO FONT SIZING
+        // ----------------------------------------------------
 
+        function fitBioText() {
+			const description = document.getElementById("detail-description");
+			if (!description) return;
+
+			const maxFontSize = 50;
+			const minFontSize = 14;
+			let fontSize = minFontSize;
+
+			description.style.fontSize = fontSize + "px";
+
+			while (fontSize < maxFontSize) {
+				const nextSize = fontSize + 0.5;
+				description.style.fontSize = nextSize + "px";
+
+				if (
+					description.scrollHeight > description.clientHeight + 1 ||
+					description.scrollWidth > description.clientWidth + 1
+				) {
+					description.style.fontSize = fontSize + "px";
+					break;
+				}
+
+				fontSize = nextSize;
+			}
+		}
+
+        requestAnimationFrame(() => {
+			requestAnimationFrame(fitBioText);
+		});
         const qrElement = document.getElementById("detail-qr");
 
         if (
