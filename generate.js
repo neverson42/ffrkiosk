@@ -1,3 +1,4 @@
+
 "use strict";
 
 // ============================================================
@@ -11,18 +12,15 @@ const https = require("https");
 
 const CONFIG = {
     shelterId: "672d68c821fd26b8a1017fa3",
-
     outputDir: path.resolve(__dirname, "../kiosk"),
 
     logoUrl:
         "https://lirp.cdn-website.com/5e4917b7/dms3rep/multi/opt/Daniel+Dog+Trainer+-+5+%283%29-1920w.PNG",
 
     websiteUrl: "https://www.fishysfriendsrescue.com",
-
     adoptionBaseUrl: "https://adopt.animalsfirst.com/animal",
 
     promoEvery: 5,
-
     requestTimeout: 30000,
 
     colors: {
@@ -240,11 +238,8 @@ async function buildDog(dog) {
 
     const payload = {
         ...dog,
-
         genderClass: genderClass(dog.gender),
-
         photos: localPhotos,
-
         primaryPhoto: localPhotos[0] || ""
     };
 
@@ -306,6 +301,9 @@ maximum-scale=1.0, user-scalable=no">
         </button>
 
     </main>
+
+    <!-- Drawer backdrop: tapping outside the drawer closes it. -->
+    <div id="grid-backdrop" aria-hidden="true"></div>
 
     <section id="grid-panel" aria-hidden="true">
 
@@ -461,6 +459,8 @@ button {
     display: block;
 }
 
+/* MAIN CAROUSEL */
+
 #main {
     position: absolute;
     inset: 140px 0 0;
@@ -556,6 +556,8 @@ button {
     background: var(--slate);
 }
 
+/* GRID TOGGLE */
+
 #grid-toggle {
     position: absolute;
     z-index: 10;
@@ -581,6 +583,22 @@ button {
     background: var(--sky);
 }
 
+/* GRID BACKDROP */
+
+#grid-backdrop {
+    position: absolute;
+    z-index: 19;
+    inset: 0;
+    display: none;
+    background: rgba(0,0,0,.58);
+}
+
+#grid-backdrop.open {
+    display: block;
+}
+
+/* GRID DRAWER */
+
 #grid-panel {
     position: absolute;
     z-index: 20;
@@ -597,10 +615,19 @@ button {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    will-change: transform;
 }
 
 #grid-panel.open {
     transform: translateY(0);
+}
+
+/* These are the drawer's grab areas. */
+#grid-handle,
+#grid-header {
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
 }
 
 #grid-handle {
@@ -643,6 +670,7 @@ button {
     gap: 16px;
     align-content: start;
     padding-bottom: 18px;
+    touch-action: pan-y;
 }
 
 .grid-dog {
@@ -887,20 +915,6 @@ button {
     color: var(--sand);
 }
 
-.adoption-button {
-    display: inline-block;
-    flex: 0 0 auto;
-    align-self: flex-start;
-    margin-top: 12px;
-    padding: 13px 24px;
-    border-radius: 8px;
-    background: var(--sky);
-    color: var(--black);
-    text-decoration: none;
-    font-size: 19px;
-    font-weight: bold;
-}
-
 .detail-qr-row {
     flex: 0 0 auto;
     display: flex;
@@ -927,9 +941,7 @@ button {
     line-height: 1.4;
 }
 
-.adoption-button:active {
-    transform: scale(.98);
-}
+/* CLOSE BUTTONS AND PHOTO VIEWER */
 
 .close-button {
     position: absolute;
@@ -983,6 +995,8 @@ button {
 #photo-next {
     right: 8px;
 }
+
+/* SMALLER SCREENS */
 
 @media (max-width: 800px) {
     :root {
@@ -1069,11 +1083,6 @@ button {
         height: 54px;
         font-size: 34px;
     }
-
-    .adoption-button {
-        font-size: 15px;
-        padding: 10px 14px;
-    }
 }
 `;
 }
@@ -1092,14 +1101,26 @@ function buildAppJs() {
 
     const track = document.getElementById("carousel-track");
     const gridPanel = document.getElementById("grid-panel");
+    const gridBackdrop = document.getElementById("grid-backdrop");
     const gridItems = document.getElementById("grid-items");
+    const gridHandle = document.getElementById("grid-handle");
+    const gridHeader = document.getElementById("grid-header");
+
     const dogOverlay = document.getElementById("dog-overlay");
     const photoOverlay = document.getElementById("photo-overlay");
     const detailContent = document.getElementById("dog-detail-content");
     const fullPhoto = document.getElementById("full-photo");
     const homeQr = document.getElementById("homeqr");
 
-    if (homeQr) {
+    const gridToggle = document.getElementById("grid-toggle");
+    const main = document.getElementById("main");
+
+    const closeDogButton = document.getElementById("close-dog");
+    const closePhotoButton = document.getElementById("close-photo");
+    const photoPrev = document.getElementById("photo-prev");
+    const photoNext = document.getElementById("photo-next");
+
+    if (homeQr && typeof QRCode !== "undefined") {
         new QRCode(homeQr, {
             text: "https://www.fishysfriendsrescue.com",
             width: 120,
@@ -1110,20 +1131,15 @@ function buildAppJs() {
         });
     }
 
-    const gridToggle = document.getElementById("grid-toggle");
-    const gridHandle = document.getElementById("grid-handle");
-    const main = document.getElementById("main");
-
-    const closeDogButton = document.getElementById("close-dog");
-    const closePhotoButton = document.getElementById("close-photo");
-    const photoPrev = document.getElementById("photo-prev");
-    const photoNext = document.getElementById("photo-next");
-
-    const PROMO_EVERY = 5;
+    // --------------------------------------------------------
+    // TIMING
+    // --------------------------------------------------------
 
     const HOME_IDLE_DELAY = 30000;
     const AUTOSCROLL_INTERVAL = 5000;
-    const PAGE_IDLE_TIMEOUT = 30000;
+
+    const PAGE_IDLE_TIMEOUT = 60000;
+    const GRID_IDLE_TIMEOUT = 15000;
 
     // --------------------------------------------------------
     // STATE
@@ -1146,15 +1162,22 @@ function buildAppJs() {
     let inertiaFrame = null;
 
     let gridOpen = false;
+    let gridIdleTimer = null;
+
+    let gridPanelDragging = false;
+    let gridPanelPointerId = null;
+    let gridPanelStartY = 0;
+    let gridPanelCurrentY = 0;
+
+    let mainStartX = 0;
+    let mainStartY = 0;
+    let mainTracking = false;
 
     let currentDog = null;
     let currentPhotoIndex = 0;
 
     let inactivityTimer = null;
     let autoScrollTimer = null;
-
-    let panelStartY = 0;
-    let panelDragging = false;
 
     // --------------------------------------------------------
     // HELPERS
@@ -1204,17 +1227,14 @@ function buildAppJs() {
     function makeCarouselItems() {
         const items = [];
 
-        dogs.forEach((dog, index) => {
+        dogs.forEach(dog => {
             items.push({
                 type: "dog",
                 dog
             });
-//PROMO FIELDS
-            /*if ((index + 1) % PROMO_EVERY === 0) {
-                items.push({
-                    type: "promo"
-                });
-            }*/
+
+            // Promotional tiles intentionally disabled for now.
+            // When graphics are ready, they can be restored here.
         });
 
         return items;
@@ -1341,13 +1361,11 @@ function buildAppJs() {
 
     function nextSlide() {
         if (!carouselItems.length) return;
-
         moveCarousel(activeIndex + 1);
     }
 
     function previousSlide() {
         if (!carouselItems.length) return;
-
         moveCarousel(activeIndex - 1);
     }
 
@@ -1362,7 +1380,6 @@ function buildAppJs() {
 
         let candidate = activeIndex + 1;
 
-        // Skip promotional placeholders.
         for (let i = 0; i < count; i++) {
             const itemIndex =
                 ((candidate % count) + count) % count;
@@ -1396,17 +1413,29 @@ function buildAppJs() {
     // --------------------------------------------------------
 
     function recordPointerSample(x, time) {
-        pointerSamples.push({
-            x,
-            time
-        });
+        pointerSamples.push({ x, time });
 
+        // Keep a short history so velocity is averaged over
+        // the recent swipe instead of relying on one tiny gap.
         while (
             pointerSamples.length > 2 &&
-            time - pointerSamples[0].time > 120
+            time - pointerSamples[0].time > 140
         ) {
             pointerSamples.shift();
         }
+    }
+
+    function getPointerVelocity() {
+        if (pointerSamples.length < 2) return 0;
+
+        const first = pointerSamples[0];
+        const last = pointerSamples[pointerSamples.length - 1];
+
+        const elapsed = last.time - first.time;
+
+        if (elapsed <= 0) return 0;
+
+        return (last.x - first.x) / elapsed;
     }
 
     // --------------------------------------------------------
@@ -1506,21 +1535,7 @@ function buildAppJs() {
 
         suppressClick = true;
 
-        const samples = pointerSamples;
-
-        let velocity = 0;
-
-        if (samples.length >= 2) {
-            const last = samples[samples.length - 1];
-            const previous = samples[samples.length - 2];
-
-            const elapsed = last.time - previous.time;
-
-            if (elapsed > 0) {
-                velocity =
-                    (last.x - previous.x) / elapsed;
-            }
-        }
+        let velocity = getPointerVelocity();
 
         velocity = Math.max(
             -2.5,
@@ -1533,6 +1548,11 @@ function buildAppJs() {
             suppressClick = false;
         }, 250);
     }
+
+    track.addEventListener("pointerdown", startCarouselDrag);
+    window.addEventListener("pointermove", moveCarouselDrag);
+    window.addEventListener("pointerup", finishCarouselDrag);
+    window.addEventListener("pointercancel", finishCarouselDrag);
 
     // --------------------------------------------------------
     // INERTIA
@@ -1553,13 +1573,14 @@ function buildAppJs() {
 
             carouselOffset += velocity * delta;
 
-            velocity *= Math.exp(-delta / 300);
+            // Slightly longer glide while still slowing naturally.
+            velocity *= Math.exp(-delta / 420);
 
             setCarouselOffset(carouselOffset);
 
             if (
                 Math.abs(velocity) > 0.025 &&
-                elapsedTotal < 1600
+                elapsedTotal < 1900
             ) {
                 inertiaFrame =
                     requestAnimationFrame(frame);
@@ -1577,11 +1598,6 @@ function buildAppJs() {
         inertiaFrame =
             requestAnimationFrame(frame);
     }
-
-    track.addEventListener("pointerdown", startCarouselDrag);
-    window.addEventListener("pointermove", moveCarouselDrag);
-    window.addEventListener("pointerup", finishCarouselDrag);
-    window.addEventListener("pointercancel", finishCarouselDrag);
 
     // --------------------------------------------------------
     // CAROUSEL CLICK
@@ -1629,17 +1645,28 @@ function buildAppJs() {
         }).join("");
     }
 
+    function resetGridIdleTimer() {
+        clearTimeout(gridIdleTimer);
+
+        if (!gridOpen) return;
+
+        gridIdleTimer = setTimeout(() => {
+            closeGrid();
+        }, GRID_IDLE_TIMEOUT);
+    }
+
     function openGrid() {
         if (gridOpen) return;
 
         gridOpen = true;
 
         gridPanel.classList.add("open");
+        gridBackdrop.classList.add("open");
 
-        gridPanel.setAttribute(
-            "aria-hidden",
-            "false"
-        );
+        gridPanel.setAttribute("aria-hidden", "false");
+        gridBackdrop.setAttribute("aria-hidden", "false");
+
+        resetGridIdleTimer();
     }
 
     function closeGrid() {
@@ -1647,18 +1674,27 @@ function buildAppJs() {
 
         gridOpen = false;
 
-        gridPanel.classList.remove("open");
+        clearTimeout(gridIdleTimer);
+        gridIdleTimer = null;
 
-        gridPanel.setAttribute(
-            "aria-hidden",
-            "true"
-        );
+        // Clear any temporary drag styling.
+        gridPanel.style.transition = "";
+        gridPanel.style.transform = "";
+
+        gridPanel.classList.remove("open");
+        gridBackdrop.classList.remove("open");
+
+        gridPanel.setAttribute("aria-hidden", "true");
+        gridBackdrop.setAttribute("aria-hidden", "true");
+
+        gridPanelDragging = false;
+        gridPanelPointerId = null;
     }
 
-    gridToggle.addEventListener(
-        "click",
-        openGrid
-    );
+    gridToggle.addEventListener("click", openGrid);
+
+    // Tapping the dimmed area outside the drawer closes it.
+    gridBackdrop.addEventListener("click", closeGrid);
 
     gridItems.addEventListener("click", event => {
         const card = event.target.closest(
@@ -1670,16 +1706,148 @@ function buildAppJs() {
         openDog(card.dataset.dogId);
     });
 
+    // Activity inside the drawer resets its 15-second timer.
+    [
+        "pointerdown",
+        "pointerup",
+        "click",
+        "wheel",
+        "scroll"
+    ].forEach(type => {
+        gridPanel.addEventListener(type, resetGridIdleTimer, {
+            passive: true
+        });
+    });
+
     // --------------------------------------------------------
-    // SWIPE UP / DOWN TO OPEN AND CLOSE GRID
+    // DRAWER DRAG TO CLOSE
     // --------------------------------------------------------
 
-    let mainStartX = 0;
-    let mainStartY = 0;
-    let mainTracking = false;
+    function startGridPanelDrag(event) {
+        if (!gridOpen) return;
+
+        if (
+            event.pointerType === "mouse" &&
+            event.button !== 0
+        ) {
+            return;
+        }
+
+        if (
+            !event.target.closest("#grid-handle, #grid-header")
+        ) {
+            return;
+        }
+
+        gridPanelDragging = true;
+        gridPanelPointerId = event.pointerId;
+
+        gridPanelStartY = event.clientY;
+        gridPanelCurrentY = 0;
+
+        gridPanel.style.transition = "none";
+
+        // Capture the pointer so releasing outside the drawer
+        // still completes the drag.
+        event.currentTarget.setPointerCapture(event.pointerId);
+
+        resetGridIdleTimer();
+    }
+
+    function moveGridPanelDrag(event) {
+        if (
+            !gridPanelDragging ||
+            event.pointerId !== gridPanelPointerId
+        ) {
+            return;
+        }
+
+        const dy = Math.max(
+            0,
+            event.clientY - gridPanelStartY
+        );
+
+        gridPanelCurrentY = dy;
+
+        gridPanel.style.transform =
+            "translateY(" + dy + "px)";
+    }
+
+    function finishGridPanelDrag(event) {
+        if (
+            !gridPanelDragging ||
+            (
+                event &&
+                event.pointerId !== gridPanelPointerId
+            )
+        ) {
+            return;
+        }
+
+        const dy = gridPanelCurrentY;
+
+        gridPanelDragging = false;
+        gridPanelPointerId = null;
+
+        if (dy > 100) {
+            closeGrid();
+            return;
+        }
+
+        // Not enough movement to close: return drawer to its
+        // fully open position.
+        gridPanel.style.transition = "transform .22s ease";
+        gridPanel.style.transform = "translateY(0)";
+
+        const clearDragStyles = event => {
+            if (event.propertyName !== "transform") return;
+
+            gridPanel.style.transition = "";
+            gridPanel.style.transform = "";
+
+            gridPanel.removeEventListener(
+                "transitionend",
+                clearDragStyles
+            );
+        };
+
+        gridPanel.addEventListener(
+            "transitionend",
+            clearDragStyles
+        );
+
+        resetGridIdleTimer();
+    }
+
+    [gridHandle, gridHeader].forEach(element => {
+        element.addEventListener(
+            "pointerdown",
+            startGridPanelDrag
+        );
+
+        element.addEventListener(
+            "pointermove",
+            moveGridPanelDrag
+        );
+
+        element.addEventListener(
+            "pointerup",
+            finishGridPanelDrag
+        );
+
+        element.addEventListener(
+            "pointercancel",
+            finishGridPanelDrag
+        );
+    });
+
+    // --------------------------------------------------------
+    // SWIPE UP ON MAIN TO OPEN GRID
+    // --------------------------------------------------------
 
     main.addEventListener("pointerdown", event => {
         if (
+            gridOpen ||
             dogOverlay.classList.contains("open") ||
             photoOverlay.classList.contains("open")
         ) {
@@ -1691,7 +1859,7 @@ function buildAppJs() {
         mainStartY = event.clientY;
     });
 
-    main.addEventListener("pointerup", event => {
+    window.addEventListener("pointerup", event => {
         if (!mainTracking) return;
 
         mainTracking = false;
@@ -1704,34 +1872,12 @@ function buildAppJs() {
 
         if (dy < 0) {
             openGrid();
-        } else if (gridOpen) {
-            closeGrid();
         }
     });
 
-	// Grid panel swipe down to close.
-	gridPanel.addEventListener("pointerdown", event => {
-		panelStartY = event.clientY;
-		panelDragging = true;
-
-		gridPanel.setPointerCapture(event.pointerId);
-	});
-
-	gridPanel.addEventListener("pointerup", event => {
-		if (!panelDragging) return;
-
-		panelDragging = false;
-
-		const dy = event.clientY - panelStartY;
-
-		if (dy > 80) {
-			closeGrid();
-		}
-	});
-
-	gridPanel.addEventListener("pointercancel", () => {
-		panelDragging = false;
-	});
+    window.addEventListener("pointercancel", () => {
+        mainTracking = false;
+    });
 
     // --------------------------------------------------------
     // DOG DETAILS
@@ -1856,7 +2002,11 @@ function buildAppJs() {
 
         const qrElement = document.getElementById("detail-qr");
 
-        if (qrElement && dog.adoptionUrl) {
+        if (
+            qrElement &&
+            dog.adoptionUrl &&
+            typeof QRCode !== "undefined"
+        ) {
             new QRCode(qrElement, {
                 text: dog.adoptionUrl,
                 width: 104,
@@ -1875,7 +2025,8 @@ function buildAppJs() {
 
         if (!dog) return;
 
-        // Always close the grid before showing a dog.
+        // Selecting a dog from the grid closes the grid.
+        // The carousel position itself is not changed.
         closeGrid();
 
         currentDog = dog;
@@ -1900,7 +2051,7 @@ function buildAppJs() {
 
         currentDog = null;
 
-        // Always return to the carousel.
+        // Return to the carousel, not to the grid.
         closeGrid();
     }
 
@@ -1962,8 +2113,8 @@ function buildAppJs() {
         fullPhoto.src =
             photos[currentPhotoIndex];
 
-        // Keep the profile photo synchronized with the viewer.
-        const detailHero = detailContent.querySelector("#detail-hero");
+        const detailHero =
+            detailContent.querySelector("#detail-hero");
 
         if (detailHero) {
             detailHero.src = photos[currentPhotoIndex];
@@ -2030,7 +2181,6 @@ function buildAppJs() {
 
                 if (!isHomePage()) return;
 
-                // Advance immediately, then every 5 seconds.
                 autoAdvanceCarousel();
 
                 autoScrollTimer = setInterval(() => {
@@ -2049,7 +2199,7 @@ function buildAppJs() {
 
         } else {
 
-            // Any other page: return home after 30 seconds.
+            // Any non-home page returns home after 60 seconds.
             inactivityTimer = setTimeout(() => {
 
                 closePhoto();
@@ -2113,6 +2263,44 @@ function buildAppJs() {
         ) {
             closeGrid();
         }
+    });
+
+    // --------------------------------------------------------
+    // HIDDEN KIOSK EXIT — 7 TAPS IN TOP-LEFT CORNER
+    // --------------------------------------------------------
+
+    const EXIT_TAP_COUNT = 7;
+    const EXIT_TAP_TIMEOUT = 2000;
+    const EXIT_CORNER_SIZE = 100;
+
+    let exitTapCount = 0;
+    let exitTapTimer = null;
+
+    document.addEventListener("click", event => {
+
+        if (
+            event.clientX > EXIT_CORNER_SIZE ||
+            event.clientY > EXIT_CORNER_SIZE
+        ) {
+            return;
+        }
+
+        exitTapCount++;
+
+        clearTimeout(exitTapTimer);
+
+        if (exitTapCount >= EXIT_TAP_COUNT) {
+            exitTapCount = 0;
+
+            window.close();
+
+            return;
+        }
+
+        exitTapTimer = setTimeout(() => {
+            exitTapCount = 0;
+        }, EXIT_TAP_TIMEOUT);
+
     });
 
     // --------------------------------------------------------
