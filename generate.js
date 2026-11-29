@@ -199,7 +199,7 @@ function normalizeDog(listAnimal, detail) {
     };
 }
 
-async function buildDog(dog) {
+async function buildDog(dog, onPhotoProgress = null) {
     const folder = path.join(DOGS_DIR, dog.id);
     const imageFolder = path.join(folder, "images");
 
@@ -207,7 +207,10 @@ async function buildDog(dog) {
 
     const localPhotos = [];
 
-    for (let index = 0; index < dog.photos.length; index++) {
+    const totalPhotos = dog.photos.length;
+    let completedPhotos = 0;
+
+    for (let index = 0; index < totalPhotos; index++) {
         const photo = dog.photos[index];
 
         const url =
@@ -215,7 +218,15 @@ async function buildDog(dog) {
                 ? photo
                 : photo?.photo;
 
-        if (!url) continue;
+        if (!url) {
+            completedPhotos++;
+
+            if (onPhotoProgress) {
+                onPhotoProgress(completedPhotos, totalPhotos);
+            }
+
+            continue;
+        }
 
         const filename = `${localPhotos.length + 1}.jpg`;
 
@@ -230,9 +241,15 @@ async function buildDog(dog) {
             );
         } catch (error) {
             log(
-                `Photo download failed for ${dog.name} ` +
+                `\nPhoto download failed for ${dog.name} ` +
                 `(${index + 1}): ${error.message}`
             );
+        }
+
+        completedPhotos++;
+
+        if (onPhotoProgress) {
+            onPhotoProgress(completedPhotos, totalPhotos);
         }
     }
 
@@ -2409,34 +2426,36 @@ async function main() {
             continue;
         }
 
-        log(
-            `Loading ${animal.animal_name || id}...`
-        );
-
         try {
-            const detailResponse = await axios.get(
-                `https://adopt.animalsfirst.com/app/animal/${CONFIG.shelterId}/${id}`,
-                {
-                    timeout: CONFIG.requestTimeout
-                }
-            );
+			const detailResponse = await axios.get(
+				`https://adopt.animalsfirst.com/app/animal/${CONFIG.shelterId}/${id}`,
+				{
+					timeout: CONFIG.requestTimeout
+				}
+			);
 
-            const dog = normalizeDog(
-                animal,
-                detailResponse.data
-            );
+			const dog = normalizeDog(
+				animal,
+				detailResponse.data
+			);
 
-            if (!dog.id) {
-                log(
-                    `Skipping ${animal.animal_name || id}: ` +
-                    "invalid detail record."
-                );
-                continue;
-            }
+			if (!dog.id) {
+				log(
+					`Skipping ${animal.animal_name || id}: ` +
+					"invalid detail record."
+				);
+				continue;
+			}
 
-            const completedDog = await buildDog(dog);
+			const completedDog = await buildDog(dog, (current, total) => {
+				process.stdout.write(
+					`\r[FFR] Loading ${dog.name}... (Photos ${current} of ${total})`
+				);
+			});
 
-            dogs.push(completedDog);
+			process.stdout.write("\n");
+
+			dogs.push(completedDog);
 
         } catch (error) {
             log(
