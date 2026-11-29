@@ -1118,7 +1118,7 @@ function buildAppJs() {
 (() => {
 
     const dogs = window.FFR_DOGS || [];
-
+	
     const track = document.getElementById("carousel-track");
     const gridPanel = document.getElementById("grid-panel");
     const gridBackdrop = document.getElementById("grid-backdrop");
@@ -1161,6 +1161,7 @@ function buildAppJs() {
     const PAGE_IDLE_TIMEOUT = 60000;
     const GRID_IDLE_TIMEOUT = 15000;
 
+	const PROMO_EVERY = 5;
     // --------------------------------------------------------
     // STATE
     // --------------------------------------------------------
@@ -1255,13 +1256,13 @@ function buildAppJs() {
 
             // Promotional tiles intentionally disabled for now.
             // When graphics are ready, they can be restored here.
-			/*
+			
 			if ((index + 1) % PROMO_EVERY === 0) {
                 items.push({
                     type: "promo"
                 });
             }
-			*/
+			
         });
 
         return items;
