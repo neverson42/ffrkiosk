@@ -2006,7 +2006,7 @@ function buildAppJs() {
                         (dog.needs
                             ? (
                                 '<section class="detail-section">' +
-                                    '<h2>Special Needs</h2>' +
+                                    '<h2>Notes</h2>' +
                                     '<div class="detail-needs">' +
                                         escapeHtml(dog.needs) +
                                     '</div>' +
