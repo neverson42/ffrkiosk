@@ -1255,6 +1255,13 @@ function buildAppJs() {
 
             // Promotional tiles intentionally disabled for now.
             // When graphics are ready, they can be restored here.
+			/*
+			if ((index + 1) % PROMO_EVERY === 0) {
+                items.push({
+                    type: "promo"
+                });
+            }
+			*/
         });
 
         return items;
