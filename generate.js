@@ -1325,6 +1325,34 @@ function buildAppJs() {
         }
     }
 
+	function normalizeCarouselDuringMotion() {
+		const count = carouselItems.length;
+
+		if (!count) return;
+
+		const width = getItemWidth();
+		if (!width) return;
+
+		const copyWidth = count * width;
+		const currentIndex = -carouselOffset / width;
+
+		if (currentIndex < count) {
+			const shift = copyWidth;
+
+			carouselOffset += shift;
+			dragStartOffset += carouselDragging ? shift : 0;
+
+			setCarouselOffset(carouselOffset, false);
+		}
+		else if (currentIndex >= count * 4) {
+			const shift = copyWidth;
+
+			carouselOffset -= shift;
+			dragStartOffset -= carouselDragging ? shift : 0;
+
+			setCarouselOffset(carouselOffset, false);
+		}
+	}
     track.addEventListener("transitionend", event => {
         if (event.propertyName === "transform") {
             normalizeCarouselPosition();
@@ -1503,8 +1531,10 @@ function buildAppJs() {
         if (!carouselMoved) return;
 
         setCarouselOffset(
-            dragStartOffset + dx
-        );
+			dragStartOffset + dx
+		);
+
+normalizeCarouselDuringMotion();
 
         recordPointerSample(
             event.clientX,
@@ -1573,10 +1603,11 @@ function buildAppJs() {
 
             carouselOffset += velocity * delta;
 
-            // Slightly longer glide while still slowing naturally.
-            velocity *= Math.exp(-delta / 420);
+			// Slightly longer glide while still slowing naturally.
+			velocity *= Math.exp(-delta / 420);
 
-            setCarouselOffset(carouselOffset);
+			setCarouselOffset(carouselOffset);
+			normalizeCarouselDuringMotion();
 
             if (
                 Math.abs(velocity) > 0.025 &&
