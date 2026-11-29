@@ -33,7 +33,29 @@ async function download(url,file){
     fs.writeFileSync(file,r.data);
 }
 
-function makeDogPage(animal,images){
+
+function makeDogPage(data,images){
+	const record = data?.animal || data;
+
+	const animal = {
+		...record,
+		needs: record.needs || record.fields?.needs || "",
+		animal_status: data?.animal_status || record.animal_status || "",
+		description: record.description || ""
+	};
+
+	const weights = Array.isArray(animal.weights)
+		? animal.weights
+		: animal.weight
+			? [animal.weight]
+			: [];
+
+	const latestWeight = weights[0] || {};
+
+	const weightText = latestWeight.weight != null
+		? " | " + latestWeight.weight + " " + (latestWeight.unit || "")
+		: "";
+
 	return `
 	<!DOCTYPE html>
 	<html>
@@ -42,7 +64,6 @@ function makeDogPage(animal,images){
 			<title>${animal.animal_name}</title>
 			<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 			<link rel="icon" type="image/x-icon" href="../../logo.png">
-
 			<style>
 				*{
 					box-sizing:border-box;
@@ -135,7 +156,6 @@ function makeDogPage(animal,images){
 					aspect-ratio:1 / 1;
 					height:75vh;
 				}
-
 				.photo {
 					display: block;
 					overflow: hidden;
@@ -154,7 +174,6 @@ function makeDogPage(animal,images){
 				photo.Female {
 
 				}
-
 				.arrow{
 					position:absolute;
 					top:50%;
@@ -182,8 +201,8 @@ function makeDogPage(animal,images){
 				.bio{
 					flex:1;
 					overflow:hidden;
+					white-space:pre-line;
 				}
-
 				.lightbox {
 					display:none;
 					position:fixed;
@@ -194,7 +213,6 @@ function makeDogPage(animal,images){
 					justify-content:center;
 					padding:40px;
 				}
-
 				.lightbox img {
 					max-width:95vw;
 					max-height:95vw;
@@ -216,7 +234,6 @@ function makeDogPage(animal,images){
 
 					background: #d4c5a4;
 					color: #030607;
-
 					font-size:0.65em;
 					font-weight:600;
 					text-transform: uppercase;
@@ -224,7 +241,6 @@ function makeDogPage(animal,images){
 
 			</style>
 		</head>
-
 		<body>
 			<div class="page">
 				<div class="header">
@@ -245,15 +261,14 @@ function makeDogPage(animal,images){
 					<div class="info">
 						<div class="meta">
 							<h2>${animal.breed || ""}</h2>
-							<p>${animal.gender || ""}${animal.age ? " | " + animal.age : ""}${animal.weights?.[0]?.weight ? " | " + animal.weights[0].weight + " " + (animal.weights[0].unit || "") : ""}<span id="status" class="status">${animal.animal_status}</span></p>
+							<p>${animal.gender || ""}${animal.age ? " | " + animal.age : ""}${weightText}<span id="status" class="status">${animal.animal_status}</span></p>
 						</div>
 						<div id="bio" class="bio">
-							${animal.description || ""}
+							${animal.description}
 						</div>
 					</div>
 				</div>
 			</div>
-
 			<div id="lightbox" class="lightbox">
 				<img id="lightboxPhoto">
 			</div>
@@ -275,7 +290,6 @@ function makeDogPage(animal,images){
 					index=0;
 					show();
 				}
-
 				function prev(){
 					index--;
 					if(index<0)
@@ -289,7 +303,6 @@ function makeDogPage(animal,images){
 
 				new QRCode(
 					document.getElementById("qr"),{text:"${animal.adoption_url}", width:130, height:130});
-
 				function fitTextWidth(el,max,min){
 					let size=max;
 					el.style.fontSize=size+"px";
@@ -306,7 +319,6 @@ function makeDogPage(animal,images){
 						el.style.fontSize=size+"px";
 					}
 				}
-
 				fitTextWidth(document.querySelector(".title"),72,20);
 				fitTextHeight(document.querySelector(".bio"),34,12);
 
@@ -322,7 +334,6 @@ function makeDogPage(animal,images){
 
 				resetTimer();
 				show();
-
 				function openLightbox(){
 					document.getElementById("lightboxPhoto").src = document.getElementById("photo").src;
 					document.getElementById("lightbox").style.display="flex";
@@ -830,12 +841,14 @@ function makeLauncher(){
 
 }
 
+
 async function main(){
 	const { execSync } = require('child_process');
+
 	try {
 		execSync('ping -c1 -w2 8.8.8.8', {stdio:'ignore'});
 	} catch {
-		execSync('echo "NO INTERNET." ', {
+		execSync('echo "NO INTERNET."', {
 			stdio: 'inherit'
 		});
 		process.exit(1);
@@ -846,64 +859,116 @@ async function main(){
 	makeLauncher();
 
 	console.log("Downloading logo...");
-
 	await download(LOGO_URL, path.join(OUTPUT,"logo.png"));
 
 	console.log("Fetching animals...");
 
-	const res =
-	await axios.post(
+	const res = await axios.post(
 		`https://adopt.animalsfirst.com/get-animals/${shelterId}?&species=dog`,
 		{
 			filters:{},
 			search:"",
 			display:"grid",
 			status:""
-		});
+		}
+	);
 
-	const animals=res.data.data;
+	const animals = res.data.data;
 
 	console.log(`Found ${animals.length} dogs`);
 
 	let cards=[];
 
 	for(const [i,animal] of animals.entries()){
-		const id=animal._id.$oid;
+
+		const id = animal._id?.$oid || animal._id;
+
 		console.log(`[${i+1}/${animals.length}] Fetching ${animal.animal_name}`);
-		console.log(`STATUS: ${animal.animal_status}`);
-		const folder=path.join(DOGS_DIR,id);
-		const imgDir=path.join(folder,"images");
-		fs.mkdirSync(imgDir,{recursive:true});
-		animal.adoption_url = `https://adopt.animalsfirst.com/animal/${shelterId}/${id}`;
-		let imgs=[];
-console.log(animals[i]);
 
-		for(let j=0;j<animal.photos.length;j++){
-			console.log(`   Photo ${j+1}/${animal.photos.length}`);
-			const url = `https://animalsfirstprod.s3.amazonaws.com/${shelterId}/${id}/images/${animal.photos[j].filename}`;
-			const file = `${j+1}.jpg`;
-			await download(url, path.join(imgDir,file));
+		// Fetch the full animal record
+		const detailRes = await axios.get(
+			`https://adopt.animalsfirst.com/app/animal/${shelterId}/${id}`
+		);
 
-			imgs.push(`${id}/images/${file}`); //array of image locations
+		const detail = detailRes.data;
+		const fullAnimal = detail.animal;
+
+		if(!fullAnimal){
+			throw new Error(`No detailed animal data returned for ${animal.animal_name}`);
 		}
 
-		fs.writeFileSync(path.join(folder,"index.html"),makeDogPage(animal,imgs));
+		// Normalize the detailed record for the existing page generator
+		const dog = {
+			...fullAnimal,
+			animal_name: fullAnimal.animal_name || animal.animal_name,
+			animal_status: detail.animal_status || animal.animal_status,
+			gender: fullAnimal.gender || animal.gender,
+			age: fullAnimal.age || animal.age,
+			breed: fullAnimal.breed || animal.breed,
+			needs: fullAnimal.fields?.needs || animal.needs || "",
+			description: fullAnimal.description || "",
+			weights: fullAnimal.weights || [],
+			adoption_url: `https://adopt.animalsfirst.com/animal/${shelterId}/${id}`
+		};
 
+		console.log(`STATUS: ${dog.animal_status}`);
+		console.log(`BIO: ${dog.description ? "Found" : "Missing"}`);
+
+		const folder = path.join(DOGS_DIR,id);
+		const imgDir = path.join(folder,"images");
+
+		fs.mkdirSync(imgDir,{recursive:true});
+
+		let imgs=[];
+
+		// Detailed API returns photo URLs directly
+		const photos = dog.photos?.length
+			? dog.photos
+			: (dog.images || []).map(img => img.photo).filter(Boolean);
+
+		for(let j=0;j<photos.length;j++){
+
+			const url = typeof photos[j] === "string"
+				? photos[j]
+				: photos[j].photo;
+
+			if(!url) continue;
+
+			console.log(`   Photo ${j+1}/${photos.length}`);
+
+			const file = `${imgs.length+1}.jpg`;
+
+			await download(url, path.join(imgDir,file));
+
+			imgs.push(`${id}/images/${file}`);
+		}
+
+		// Generate individual dog page
+		fs.writeFileSync(
+			path.join(folder,"index.html"),
+			makeDogPage(dog,imgs)
+		);
+
+		// Generate carousel card
 		cards.push(`
 			<a href="dogs/${id}/index.html">
-				<div class="card ${animals[i].gender}">
+				<div class="card ${dog.gender}">
 					<img src="dogs/${id}/images/1.jpg">
 					<div class="name">
-						${animal.animal_name}
+						${dog.animal_name}
 					</div>
 				</div>
 			</a>
 		`);
 	}
 
-	fs.writeFileSync(path.join(OUTPUT,"index.html"),makeHome(cards));
+	fs.writeFileSync(
+		path.join(OUTPUT,"index.html"),
+		makeHome(cards)
+	);
 
 	console.log("Kiosk generated.");
 }
+
 
 main().catch(console.error);
