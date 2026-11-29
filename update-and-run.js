@@ -1,6 +1,6 @@
+"use strict";
 
 const { spawnSync } = require("child_process");
-const fs = require("fs");
 const path = require("path");
 
 const REPO_DIR = __dirname;
@@ -23,22 +23,18 @@ function run(command, args, cwd) {
     }
 }
 
-console.log("\n==============================");
+console.log("\n================================");
 console.log("   FFR Kiosk Update & Run");
-console.log("==============================\n");
-
-if (!fs.existsSync(GENERATOR)) {
-    console.error("ERROR: generate.js not found.");
-    process.exit(1);
-}
+console.log("================================\n");
 
 console.log("Checking GitHub for updates...\n");
 
 run("git", ["pull", "--ff-only"], REPO_DIR);
 
 console.log("\nGitHub update complete.");
-console.log("Starting generate.js...\n");
+
+console.log("\nStarting kiosk generator...\n");
 
 run(process.execPath, [GENERATOR], REPO_DIR);
 
-console.log("\nGeneration complete.\n");
+console.log("\nKiosk generation complete.\n");
