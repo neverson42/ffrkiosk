@@ -563,6 +563,12 @@ button {
     font-weight: bold;
     text-align: center;
     pointer-events: none;
+
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
 .promo-placeholder {
@@ -849,8 +855,15 @@ button {
 
 .detail-name {
     color: var(--sky);
-    font-size: clamp(32px, 4vw, 60px);
+    font-size: 60px;
     margin: 0;
+    white-space: nowrap;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.detail-section.detail-about h2 {
+    font-size: 36px;
 }
 
 .status-tag {
@@ -2016,9 +2029,9 @@ function buildAppJs() {
                         (dog.description
                             ? (
                                 '<section class="detail-section detail-about">' +
-                                    '<h2>About ' +
-                                        escapeHtml(dog.name) +
-                                    '</h2>' +
+									'<h2>About ' +
+										escapeHtml(dog.name.split(' ')[0]) +
+									'</h2>' +
                                     '<div id="detail-description" class="detail-description">' +
                                         escapeHtml(dog.description) +
                                     '</div>' +
@@ -2052,9 +2065,33 @@ function buildAppJs() {
             '</div>';
 			
         // ----------------------------------------------------
-        // AUTOMATIC BIO FONT SIZING
+        // AUTOMATIC FONT SIZING
         // ----------------------------------------------------
+		function fitDogName() {
+			const elements = [
+				document.querySelector(".detail-name"),
+			];
 
+			elements.forEach(element => {
+				if (!element) return;
+
+				const maxFontSize = 60;
+				const minFontSize = 18;
+
+				element.style.whiteSpace = "nowrap";
+				element.style.fontSize = maxFontSize + "px";
+
+				let fontSize = maxFontSize;
+
+				while (
+					element.scrollWidth > element.clientWidth &&
+					fontSize > minFontSize
+				) {
+					fontSize -= 1;
+					element.style.fontSize = fontSize + "px";
+				}
+			});
+		}
         function fitBioText() {
 			const description = document.getElementById("detail-description");
 			if (!description) return;
@@ -2081,8 +2118,11 @@ function buildAppJs() {
 			}
 		}
 
-        requestAnimationFrame(() => {
-			requestAnimationFrame(fitBioText);
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				fitDogName();
+				fitBioText();
+			});
 		});
         const qrElement = document.getElementById("detail-qr");
 
