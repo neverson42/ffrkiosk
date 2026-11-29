@@ -972,8 +972,11 @@ button {
 }
 
 #full-photo {
-    max-width: 95%;
-    max-height: 95%;
+    display: block;
+    width: 90vw;
+    height: 90vh;
+    max-width: 90vw;
+    max-height: 90vh;
     object-fit: contain;
 }
 
