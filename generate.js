@@ -1709,23 +1709,29 @@ function buildAppJs() {
         }
     });
 
-    // Grid panel swipe down to close.
-    gridPanel.addEventListener("pointerdown", event => {
-        panelStartY = event.clientY;
-        panelDragging = true;
-    });
+	// Grid panel swipe down to close.
+	gridPanel.addEventListener("pointerdown", event => {
+		panelStartY = event.clientY;
+		panelDragging = true;
 
-    gridPanel.addEventListener("pointerup", event => {
-        if (!panelDragging) return;
+		gridPanel.setPointerCapture(event.pointerId);
+	});
 
-        panelDragging = false;
+	gridPanel.addEventListener("pointerup", event => {
+		if (!panelDragging) return;
 
-        const dy = event.clientY - panelStartY;
+		panelDragging = false;
 
-        if (dy > 80) {
-            closeGrid();
-        }
-    });
+		const dy = event.clientY - panelStartY;
+
+		if (dy > 80) {
+			closeGrid();
+		}
+	});
+
+	gridPanel.addEventListener("pointercancel", () => {
+		panelDragging = false;
+	});
 
     // --------------------------------------------------------
     // DOG DETAILS
